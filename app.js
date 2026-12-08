@@ -483,14 +483,7 @@
   function takeGift() { ST.gift = today(); ST.hints += 2; saveStats(); updHints(); toast("+2 подсказки. Приходите завтра за новыми!"); hintSheet(); }
   function freeLeft() { const f = ST.free || {}; return f.d === today() ? 3 - f.n : 3; }
   function getMore() {
-    if (APP && APP.hasAds && APP.hasAds()) {
-      window.onRewarded = ok => { if (ok) { ST.hints += 3; saveStats(); updHints(); toast("+3 подсказки"); hintSheet(); } else toast("Видео не досмотрено, подсказки не начислены"); };
-      try { APP.showRewarded(); } catch (e) { toast("Видео сейчас недоступно"); }
-      return;
-    }
-    if (freeLeft() <= 0) { toast("На сегодня всё. Завтра будут ещё"); return; }
-    const f = ST.free && ST.free.d === today() ? ST.free : { d: today(), n: 0 };
-    f.n++; ST.free = f; ST.hints += 3; saveStats(); updHints(); toast("+3 подсказки"); hintSheet();
+    getMoreGeneric(() => { updHints(); hintSheet(); });
   }
   function hintSheet() {
     const ads = APP && APP.hasAds && APP.hasAds();
@@ -697,9 +690,24 @@
   // Полноэкранная реклама при уходе с экрана победы. Как часто показывать, решает само приложение (не чаще раза в 4 минуты).
   function adBreak() { try { if (APP && APP.showInterstitial) APP.showInterstitial(); } catch (e) { } }
   function getMoreGeneric(after) {
+    if (window.onRewarded) return;
     if (APP && APP.hasAds && APP.hasAds()) {
-      window.onRewarded = ok => { if (ok) { ST.hints += 3; saveStats(); toast("+3 подсказки"); after && after(); } else toast("Видео не досмотрено, подсказки не начислены"); };
-      try { APP.showRewarded(); } catch (e) { toast("Видео сейчас недоступно"); }
+      window.onRewarded = (earned, shown) => {
+        window.onRewarded = null;
+        if (earned) {
+          ST.hints += 3;
+          saveStats();
+          toast("+3 подсказки");
+          if (after) after();
+        } else if (shown === true) {
+          toast("Видео не досмотрено, подсказки не начислены");
+        } else if (shown === false) {
+          toast("Видео не открылось. Попробуйте ещё раз позже");
+        } else {
+          toast("Не удалось получить подсказки за видео");
+        }
+      };
+      try { APP.showRewarded(); } catch (e) { window.onRewarded?.(false, false); }
       return;
     }
     if (freeLeft() <= 0) { toast("На сегодня всё. Завтра будут ещё"); return; }
